@@ -1,0 +1,29 @@
+{
+  "name": "openfigurinhas",
+  "version": "1.0.0",
+  "description": "Crie figurinhas com áudio pro WhatsApp a partir de vídeos: corte o trecho, enquadre e exporte.",
+  "main": "server.js",
+  "bin": {
+    "openfigurinhas": "server.js"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js --no-open"
+  },
+  "keywords": [
+    "whatsapp",
+    "figurinhas",
+    "stickers",
+    "audio",
+    "ffmpeg",
+    "webp"
+  ],
+  "author": "Nicollas Arcanjo",
+  "license": "MIT",
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "ffmpeg-static": "^5.2.0"
+  }
+}
