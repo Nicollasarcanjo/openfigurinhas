@@ -451,3 +451,10 @@ a { color: var(--green); }
 .muted-badge { background: var(--panel-2); color: var(--muted); }
 .result-info { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; color: #cfd6da; }
 .seg.vis button { font-size: 13.5px; }
+
+/* tutorial "Como colocar no WhatsApp" na tela de salvar */
+.howto.one { grid-template-columns: 1fr; }
+.how.tuto { border-color: rgba(37, 211, 102, .35); }
+.how.tuto h4 { font-size: 15px; margin-bottom: 8px; }
+.how.tuto p { margin: 0 0 8px; }
+.how.tuto .btn { width: 100%; margin-top: 12px; }

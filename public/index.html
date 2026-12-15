@@ -18,7 +18,7 @@
   <link rel="sitemap" type="application/xml" href="/sitemap.xml">
   <link rel="alternate" type="text/markdown" title="llms.txt" href="/llms.txt">
   <link rel="preconnect" href="https://euolnwuvgkmaogckkdpb.supabase.co" crossorigin>
-  <link rel="stylesheet" href="style.css?v=2">
+  <link rel="stylesheet" href="style.css?v=3">
   <!-- Google AdSense: a conta é verificada pela meta tag; o script carrega depois da página (não trava o celular) -->
   <meta name="google-adsense-account" content="ca-pub-4585061416951305">
   <script>
@@ -283,23 +283,19 @@
       </div>
       <div class="result-info" id="resultInfo"></div>
       <div class="results" id="results"></div>
-      <div class="howto">
-        <div class="how" id="howMp4">
-          <h4>Com som (MP4)</h4>
+      <div class="howto one">
+        <div class="how tuto" id="howZap">
+          <h4>📲 Como colocar no WhatsApp</h4>
+          <p class="muted small" id="howPc" hidden>A figurinha é criada no WhatsApp do <b>celular</b>. Baixe o arquivo, mande pra você mesmo no WhatsApp, salve na galeria do celular e siga os passos:</p>
           <ol>
-            <li>Baixe o MP4 e mande na conversa com você mesmo no WhatsApp.</li>
-            <li>No celular, salve o vídeo na galeria.</li>
-            <li>Em qualquer conversa: figurinhas → <b>Criar</b> → escolha o vídeo.</li>
-            <li>No editor, toque no ícone de som e mantenha o <b>áudio original</b>. Envie e favorite ⭐</li>
+            <li id="howPasso1"><b>Salve <span class="howArq">o vídeo</span> na galeria</b> com o botão aqui embaixo.</li>
+            <li>No WhatsApp, abra qualquer conversa e toque em 😊 → <b>Figurinhas</b> → <b>Criar</b> (o ＋).</li>
+            <li>Escolha <span class="howArq">o vídeo</span> que você salvou.</li>
+            <li id="howSom"><b>Pra liberar o áudio:</b> toque no ícone de som 🔊 e selecione <b>Som original</b>. Sem isso a figurinha fica muda.</li>
+            <li><b>Lá em cima</b>, toque no ícone de borda pra <b>tirar a borda branca</b>.</li>
+            <li>Toque em enviar ➤. Depois toque na figurinha e em <b>Adicionar aos favoritos</b> ⭐</li>
           </ol>
-        </div>
-        <div class="how" id="howWebp">
-          <h4>Sem som (WebP)</h4>
-          <ol>
-            <li>Abra o WhatsApp Web ou Desktop.</li>
-            <li>Arraste o arquivo <b>.webp</b> baixado pra conversa.</li>
-            <li>Ele vai direto como figurinha. Favorite pra reusar.</li>
-          </ol>
+          <button class="btn primary" type="button" id="btnSalvarGaleria">Salvar vídeo na galeria</button>
         </div>
       </div>
       <div class="modal-foot">
@@ -356,13 +352,13 @@
 
   <div class="toast" id="toast" role="status"></div>
 
-  <script src="config.js?v=2"></script>
-  <script src="anuncios.js?v=2"></script>
-  <script src="recompensa.js?v=2"></script>
-  <script src="nuvem.js?v=2"></script>
-  <script src="app.js?v=2"></script>
-  <script src="biblioteca.js?v=2"></script>
-  <script src="agentes.js?v=2"></script>
-  <script type="module" src="motor.js?v=2"></script>
+  <script src="config.js?v=3"></script>
+  <script src="anuncios.js?v=3"></script>
+  <script src="recompensa.js?v=3"></script>
+  <script src="nuvem.js?v=3"></script>
+  <script src="app.js?v=3"></script>
+  <script src="biblioteca.js?v=3"></script>
+  <script src="agentes.js?v=3"></script>
+  <script type="module" src="motor.js?v=3"></script>
 </body>
 </html>

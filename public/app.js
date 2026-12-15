@@ -803,7 +803,8 @@ function renderZap(device) {
       <li>Toque em <b>${video ? 'Salvar vídeo' : 'Salvar imagem'}</b> e escolha <b>${device === 'ios' ? (video ? 'Salvar vídeo' : 'Salvar imagem') : 'Salvar / Baixar'}</b>.</li>
       <li>No WhatsApp, abra qualquer conversa e toque em 😊 → <b>Figurinhas</b> → <b>Criar</b>.</li>
       <li>Escolha ${video ? 'o vídeo' : 'a imagem'} que você salvou.</li>
-      ${it.hasAudio ? '<li>No editor, toque no ícone de <b>som 🔊</b> e escolha o <b>som original</b>.</li>' : ''}
+      ${it.hasAudio ? '<li><b>Pra liberar o áudio:</b> toque no ícone de som 🔊 e selecione <b>Som original</b>. Sem isso ela fica muda.</li>' : ''}
+      <li><b>Lá em cima</b>, toque no ícone de borda pra <b>tirar a borda branca</b>.</li>
       <li>Toque em enviar. Ela vai como figurinha: toque nela e em ⭐ pra favoritar.</li></ol>
       ${it.hasAudio ? '<p class="muted small">Figurinha com som está chegando aos poucos no WhatsApp. Se não aparecer o ícone de som, atualize o app.</p>' : ''}
       <button class="btn primary" data-zap="${video ? 'mobile-mp4' : 'mobile-img'}">${video ? 'Salvar vídeo' : 'Salvar imagem'}</button></div>`);
@@ -937,9 +938,42 @@ function showResults(d) {
     }
     box.appendChild(el);
   }
-  $('#howMp4').hidden = !outputs.some((o) => o.format === 'mp4');
-  $('#howWebp').hidden = !outputs.some((o) => o.format === 'webp');
+  setupTutorial(d.name, outputs);
   $('#modal').hidden = false;
+}
+
+// Tutorial "Como colocar no WhatsApp": o Criar do próprio WhatsApp é o que gera figurinha
+// de verdade (animada e com som). Aqui só deixamos o arquivo certo na galeria.
+function setupTutorial(name, outputs) {
+  const m = outputs.find((o) => o.format === 'mp4');
+  const w = outputs.find((o) => o.format === 'webp');
+  const video = !!m && !(w && w.still && !m.audio);
+  const pc = detectDevice() === 'pc';
+  const arq = video ? 'o vídeo' : 'a imagem';
+  document.querySelectorAll('#howZap .howArq').forEach((s) => { s.textContent = arq; });
+  $('#howSom').hidden = !(m && m.audio);
+  $('#howPc').hidden = !pc;
+  $('#howPasso1').hidden = pc;
+  const btn = $('#btnSalvarGaleria');
+  btn.textContent = pc ? (video ? 'Baixar vídeo' : 'Baixar imagem') : (video ? 'Salvar vídeo na galeria' : 'Salvar imagem na galeria');
+  btn.onclick = async () => {
+    btn.disabled = true;
+    try {
+      const blob = video ? m.blob : await zapPng(w.blob);
+      const fname = fileName(name, video ? 'mp4' : 'png');
+      const type = video ? 'video/mp4' : 'image/png';
+      // no celular a tela de compartilhar tem "Salvar vídeo/imagem", que vai direto pra galeria
+      if (pc || !(await zapShare(blob, fname, type))) {
+        await zapDownload(blob, fname);
+        if (!pc) toast('Salvo nos downloads. Se não aparecer na galeria, abra o arquivo e salve.');
+      }
+    } catch (e) {
+      console.warn(e);
+      toast('Não consegui salvar. Use o botão Baixar.');
+    } finally {
+      btn.disabled = false;
+    }
+  };
 }
 
 function closeModal() {
