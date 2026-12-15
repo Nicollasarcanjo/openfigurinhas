@@ -4,11 +4,12 @@
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
 
-# arquivos do site: 1 h no cache e, depois disso, usa o que tem enquanto atualiza por trás
+# arquivos do site: o navegador guarda, mas confere a cada visita se mudou (resposta 304 é minúscula).
+# Assim um deploy novo aparece na hora, sem misturar HTML novo com JS velho.
 /*.js
-  Cache-Control: public, max-age=3600, stale-while-revalidate=604800
+  Cache-Control: public, no-cache
 /*.css
-  Cache-Control: public, max-age=3600, stale-while-revalidate=604800
+  Cache-Control: public, no-cache
 /icon.svg
   Cache-Control: public, max-age=86400, stale-while-revalidate=604800
 

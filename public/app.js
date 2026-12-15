@@ -791,20 +791,30 @@ function renderZap(device) {
         <li>Abra a conversa e <b>arraste o arquivo</b> pra dentro dela.</li>
         <li>Ele vai como figurinha. Favorite ⭐ pra usar de novo.</li></ol>
         <button class="btn primary" data-zap="pc-webp">Baixar e abrir o WhatsApp Web</button></div>`);
-    } else if (device === 'ios') {
-      blocks.push(`<div class="how"><h4>Figurinha${it.animated ? ' (sem animação)' : ''}</h4><ol>
-        <li>Toque em <b>Copiar figurinha</b>.</li>
-        <li>No WhatsApp, abra a conversa, toque e segure no campo de mensagem e escolha <b>Colar</b>.</li>
-        <li>Ela vai como figurinha. Toque nela e em ⭐ pra favoritar.</li></ol>
-        ${it.animated ? '<p class="muted small">Copiar leva só o 1º quadro. Pra figurinha animada ou com som, use o vídeo abaixo.</p>' : ''}
-        <button class="btn primary" data-zap="ios-copy">Copiar figurinha</button></div>`);
-    } else {
-      blocks.push(`<div class="how"><h4>Figurinha${it.animated ? ' animada' : ''}</h4><ol>
-        <li>Toque em <b>Mandar figurinha</b> e escolha o <b>WhatsApp</b>.</li>
-        <li>Escolha a conversa e envie. Depois, toque nela e em ⭐ pra favoritar.</li></ol>
-        <p class="muted small">Se chegar como foto em vez de figurinha, use o caminho do vídeo abaixo.</p>
-        <button class="btn primary" data-zap="android-webp">Mandar figurinha</button></div>`);
     }
+  }
+  if (device !== 'pc') {
+    // Celular: compartilhar o arquivo direto com o WhatsApp chega como FOTO (o WhatsApp só aceita
+    // figurinha de fora vinda de app instalado). O que vira figurinha de verdade é o editor do
+    // próprio WhatsApp: salvar na galeria → Figurinhas → Criar.
+    const video = !!it.mp4 && (it.animated || it.hasAudio);
+    const som = it.hasAudio ? ' com som' : '';
+    blocks.push(`<div class="how"><h4>Virar figurinha no WhatsApp${som}${it.hasAudio ? ' 🔊' : ''}</h4><ol>
+      <li>Toque em <b>${video ? 'Salvar vídeo' : 'Salvar imagem'}</b> e escolha <b>${device === 'ios' ? (video ? 'Salvar vídeo' : 'Salvar imagem') : 'Salvar / Baixar'}</b>.</li>
+      <li>No WhatsApp, abra qualquer conversa e toque em 😊 → <b>Figurinhas</b> → <b>Criar</b>.</li>
+      <li>Escolha ${video ? 'o vídeo' : 'a imagem'} que você salvou.</li>
+      ${it.hasAudio ? '<li>No editor, toque no ícone de <b>som 🔊</b> e escolha o <b>som original</b>.</li>' : ''}
+      <li>Toque em enviar. Ela vai como figurinha: toque nela e em ⭐ pra favoritar.</li></ol>
+      ${it.hasAudio ? '<p class="muted small">Figurinha com som está chegando aos poucos no WhatsApp. Se não aparecer o ícone de som, atualize o app.</p>' : ''}
+      <button class="btn primary" data-zap="${video ? 'mobile-mp4' : 'mobile-img'}">${video ? 'Salvar vídeo' : 'Salvar imagem'}</button></div>`);
+    if (device === 'ios' && it.webp) {
+      blocks.push(`<div class="how"><h4>Atalho: copiar e colar${it.animated ? ' (sem animação)' : ''}</h4><ol>
+        <li>Toque em <b>Copiar figurinha</b>.</li>
+        <li>Na conversa, toque e segure no campo de mensagem e escolha <b>Colar</b>.</li></ol>
+        <button class="btn" data-zap="ios-copy">Copiar figurinha</button></div>`);
+    }
+    $('#zapBody').innerHTML = tabs + blocks.join('');
+    return;
   }
   if (it.mp4) {
     const som = it.hasAudio ? ' com som' : '';
@@ -843,10 +853,13 @@ async function zapAction(kind) {
       // o Safari exige que a cópia comece no próprio toque: passa a promessa direto
       await navigator.clipboard.write([new ClipboardItem({ 'image/png': zapPng(it.webp) })]);
       toast('Figurinha copiada! Agora cole na conversa do WhatsApp.');
-    } else if (kind === 'android-webp') {
-      if (!(await zapShare(it.webp, webpName, 'image/webp'))) {
-        await zapDownload(it.webp, webpName);
-        toast('Baixei a figurinha. Mande o arquivo .webp pelo WhatsApp.');
+    } else if (kind === 'mobile-img') {
+      // PNG transparente: a galeria do iPhone e do Android aceita, e o Criar do WhatsApp lê
+      const png = await zapPng(it.webp);
+      const pngName = fileName(it.name, 'png');
+      if (!(await zapShare(png, pngName, 'image/png'))) {
+        await zapDownload(png, pngName);
+        toast('Imagem salva. Agora use Figurinhas → Criar no WhatsApp.');
       }
     } else if (kind === 'mobile-mp4') {
       if (!(await zapShare(it.mp4, mp4Name, 'video/mp4'))) {
