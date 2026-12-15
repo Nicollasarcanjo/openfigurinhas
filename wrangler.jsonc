@@ -1,0 +1,10 @@
+// Cloudflare Workers (só arquivos estáticos): serve a pasta public/.
+// Sem código no servidor ("main"), então as visitas não contam no limite de requisições dos Workers.
+// Os cabeçalhos ficam em public/_headers.
+{
+  "name": "openfigurinhas",
+  "compatibility_date": "2025-09-01",
+  "assets": {
+    "directory": "./public"
+  }
+}
