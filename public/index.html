@@ -5,10 +5,39 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>OpenFigurinhas · Crie figurinhas pro WhatsApp de graça</title>
   <meta name="description" content="Crie figurinhas pro WhatsApp de graça a partir de fotos, vídeos e GIFs, com ou sem som. Baixe figurinhas prontas da biblioteca.">
+  <link rel="canonical" href="https://openfigurinhas.site/">
+  <meta name="theme-color" content="#0b0e11">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="OpenFigurinhas">
+  <meta property="og:title" content="OpenFigurinhas · Crie figurinhas pro WhatsApp de graça">
+  <meta property="og:description" content="Fotos, vídeos e GIFs viram figurinhas pro WhatsApp, com ou sem som. Grátis, sem cadastro, feito no seu navegador.">
+  <meta property="og:url" content="https://openfigurinhas.site/">
+  <meta property="og:locale" content="pt_BR">
+  <meta name="twitter:card" content="summary">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="sitemap" type="application/xml" href="/sitemap.xml">
+  <link rel="alternate" type="text/markdown" title="llms.txt" href="/llms.txt">
+  <link rel="preconnect" href="https://euolnwuvgkmaogckkdpb.supabase.co" crossorigin>
   <link rel="stylesheet" href="style.css">
-  <!-- Google AdSense -->
-  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-4585061416951305" crossorigin="anonymous"></script>
+  <!-- Google AdSense: a conta é verificada pela meta tag; o script carrega depois da página (não trava o celular) -->
+  <meta name="google-adsense-account" content="ca-pub-4585061416951305">
+  <script>
+    (function () {
+      var done = false;
+      function load() {
+        if (done) return; done = true;
+        var s = document.createElement('script');
+        s.async = true; s.crossOrigin = 'anonymous';
+        s.src = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-4585061416951305';
+        document.head.appendChild(s);
+      }
+      ['scroll', 'pointerdown', 'keydown', 'touchstart'].forEach(function (e) { addEventListener(e, load, { once: true, passive: true }); });
+      addEventListener('load', function () { setTimeout(load, 3500); });
+    })();
+  </script>
+  <script type="application/ld+json">
+  {"@context":"https://schema.org","@type":"WebApplication","name":"OpenFigurinhas","url":"https://openfigurinhas.site/","inLanguage":"pt-BR","applicationCategory":"MultimediaApplication","operatingSystem":"Any","description":"Crie figurinhas pro WhatsApp de graça a partir de fotos, vídeos e GIFs, com ou sem som.","offers":{"@type":"Offer","price":"0","priceCurrency":"BRL"}}
+  </script>
 </head>
 <body>
   <header class="topbar">
@@ -38,9 +67,13 @@
             <a class="btn primary lg" href="#/criar">Criar figurinha grátis</a>
             <button class="btn ghost lg" data-scroll="todas">Ver todas as figurinhas</button>
           </div>
-          <div class="hero-stats" id="heroStats"></div>
+          <div class="hero-stats" id="heroStats" aria-live="polite"></div>
         </div>
-        <div class="hero-art" id="heroArt" aria-hidden="true"></div>
+        <div class="hero-art" id="heroArt" aria-label="Figurinhas em destaque">
+          <span class="tile emoji" style="--r:-4deg" aria-hidden="true">😂</span><span class="tile emoji" style="--r:0deg" aria-hidden="true">🔥</span><span class="tile emoji" style="--r:4deg" aria-hidden="true">🥹</span>
+          <span class="tile emoji" style="--r:-4deg" aria-hidden="true">😎</span><span class="tile emoji" style="--r:0deg" aria-hidden="true">👀</span><span class="tile emoji" style="--r:4deg" aria-hidden="true">🫶</span>
+          <span class="tile emoji" style="--r:-4deg" aria-hidden="true">😱</span><span class="tile emoji" style="--r:0deg" aria-hidden="true">💀</span><span class="tile emoji" style="--r:4deg" aria-hidden="true">🤡</span>
+        </div>
       </div>
 
       <div class="features">
@@ -64,7 +97,7 @@
         <div class="shelf-head">
           <h2>Todas as figurinhas <span class="muted count" id="countAll"></span></h2>
           <div class="filters">
-            <input type="search" id="busca" placeholder="Buscar por nome ou autor" autocomplete="off">
+            <input type="search" id="busca" placeholder="Buscar por nome ou autor" autocomplete="off" aria-label="Buscar figurinhas por nome ou autor">
             <div class="seg" id="segOrdem">
               <button data-v="recentes" class="on">Recentes</button>
               <button data-v="baixadas">Mais baixadas</button>
@@ -315,6 +348,7 @@
   <script src="nuvem.js"></script>
   <script src="app.js"></script>
   <script src="biblioteca.js"></script>
+  <script src="agentes.js"></script>
   <script type="module" src="motor.js"></script>
 </body>
 </html>

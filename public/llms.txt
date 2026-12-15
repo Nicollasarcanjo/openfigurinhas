@@ -1,0 +1,25 @@
+# OpenFigurinhas
+
+> Site grátis pra criar figurinhas pro WhatsApp a partir de fotos, vídeos e GIFs, com ou sem som, e baixar figurinhas prontas de uma biblioteca pública. Sem cadastro: a figurinha é feita no navegador da pessoa.
+
+O que dá pra fazer:
+
+- Criar figurinha de foto (WebP estática, até 100 KB), de vídeo ou GIF (WebP animada, até 500 KB) e MP4 512×512 com som (até 5 s de áudio).
+- Cortar o trecho, enquadrar em 512×512, manter, trocar ou tirar o som.
+- Publicar como pública (vai pra biblioteca) ou privada (nunca sai do navegador).
+- Enviar direto pro WhatsApp (folha de compartilhar no celular, WhatsApp Web no computador).
+
+## Páginas
+
+- [Biblioteca (página principal)](https://openfigurinhas.site/): figurinhas mais baixadas e todas as figurinhas públicas, com busca por nome ou autor.
+- [Criar figurinha](https://openfigurinhas.site/#/criar): editor; aceita JPG, PNG, WEBP, MP4, MOV, WEBM, MKV e GIF.
+- Página de uma figurinha: `https://openfigurinhas.site/#/f/<id>`.
+
+## Para agentes de IA
+
+- No navegador, o site registra ferramentas WebMCP (`navigator.modelContext`): `buscar_figurinhas`, `abrir_figurinha` e `abrir_editor`.
+- A biblioteca pública é só leitura pra quem não está criando figurinhas; não há login.
+
+## Mais
+
+- [Código aberto no GitHub](https://github.com/Nicollasarcanjo/openfigurinhas)

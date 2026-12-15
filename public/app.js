@@ -703,6 +703,45 @@ function fileName(name, ext) {
   return `${base || 'figurinha'}.${ext}`;
 }
 
+// ------------------------------------------------------------------ WhatsApp
+
+/*
+ * Manda a figurinha pro WhatsApp.
+ * Celular: abre a folha de compartilhar do sistema com o arquivo (escolha o WhatsApp).
+ *   WebP 512×512 chega como figurinha; MP4 chega como vídeo (aí é só usar "Criar" figurinha).
+ * Computador: baixa o arquivo e abre o WhatsApp Web pra arrastar pra conversa.
+ */
+async function sendToWhatsApp(src, name, format) {
+  const type = format === 'mp4' ? 'video/mp4' : 'image/webp';
+  const fname = fileName(name, format);
+  let blob = src instanceof Blob ? src : null;
+  try {
+    if (!blob) blob = await (await fetch(src)).blob();
+    const file = new File([blob], fname, { type });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({ files: [file] });
+      return 'shared';
+    }
+  } catch (e) {
+    if (e && e.name === 'AbortError') return 'cancelled'; // fechou a folha de compartilhar
+    console.warn(e);
+  }
+  // computador (ou navegador sem compartilhar arquivo): baixa + abre o WhatsApp Web
+  const a = document.createElement('a');
+  a.href = blob ? URL.createObjectURL(blob) : src;
+  a.download = fname;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  if (blob) setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  window.open('https://web.whatsapp.com/', '_blank', 'noopener');
+  toast(format === 'webp'
+    ? 'Baixei a figurinha. Arraste o arquivo .webp pra conversa no WhatsApp Web 😉'
+    : 'Baixei o vídeo. Mande pra você no WhatsApp e use Figurinhas → Criar.');
+  return 'downloaded';
+}
+window.sendToWhatsApp = sendToWhatsApp;
+
 function showResults(d) {
   const outputs = d.outputs;
   S.lastOutputs = outputs;
@@ -728,8 +767,10 @@ function showResults(d) {
       <div class="meta"><b>${o.format === 'mp4' ? (o.audio ? 'MP4 com áudio' : 'MP4') : (o.still ? 'WebP estática' : 'WebP animada')}</b>${badge}</div>
       <div class="muted small">${kb(o.size)} · ${o.note}</div>
       <div class="acts">
+        <button class="btn primary whats" type="button">WhatsApp</button>
         <a class="btn primary" href="${o.url}" download="${fileName(d.name, o.format)}">Baixar</a>
       </div>`;
+    el.querySelector('.whats').addEventListener('click', () => sendToWhatsApp(o.blob, d.name, o.format));
     if (o.format === 'mp4') {
       const v = el.querySelector('video');
       el.querySelector('.thumb').addEventListener('click', () => {

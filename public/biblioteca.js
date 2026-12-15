@@ -159,8 +159,8 @@ function renderHeroArt(items) {
   for (let i = 0; i < 9; i++) {
     const s = items[i];
     tiles.push(s
-      ? `<a class="tile checker" href="#/f/${s.id}" style="--r:${(i % 3 - 1) * 4}deg"><img src="${esc(s.thumb)}" alt="" width="160" height="160"></a>`
-      : `<span class="tile emoji" style="--r:${(i % 3 - 1) * 4}deg">${emojis[i]}</span>`);
+      ? `<a class="tile checker" href="#/f/${s.id}" style="--r:${(i % 3 - 1) * 4}deg" aria-label="Figurinha ${esc(s.name)}"><img src="${esc(s.thumb)}" alt="" width="160" height="160" decoding="async"></a>`
+      : `<span class="tile emoji" style="--r:${(i % 3 - 1) * 4}deg" aria-hidden="true">${emojis[i]}</span>`);
   }
   $('#heroArt').innerHTML = tiles.join('');
 }
@@ -188,6 +188,7 @@ async function openSticker(id) {
     ${s.duration ? `<span class="badge muted-badge">${String(s.duration).replace('.', ',')} s</span>` : ''}
     <span class="dl big">⬇ <span data-dl="${s.id}">${nfmt(s.downloads)}</span> downloads</span>`;
   const acts = [];
+  acts.push(`<button class="btn primary whats block" type="button" data-whats="${s.id}">Enviar pro WhatsApp</button>`);
   if (s.mp4) acts.push(`<a class="btn primary block" href="${esc(s.mp4Download)}" data-baixar="${s.id}">Baixar MP4 ${s.hasAudio ? 'com som' : ''}</a>`);
   if (s.webp) acts.push(`<a class="btn ${s.mp4 ? '' : 'primary'} block" href="${esc(s.webpDownload)}" data-baixar="${s.id}">Baixar WebP ${s.kind === 'foto' ? 'estática' : 'animada'}</a>`);
   $('#stActs').innerHTML = acts.join('');
@@ -269,6 +270,15 @@ document.addEventListener('click', (e) => {
     if (scroll.dataset.ordem) setOrder(scroll.dataset.ordem);
     const target = document.getElementById(scroll.dataset.scroll);
     if (target && !target.hidden) target.scrollIntoView({ behavior: 'smooth' });
+    return;
+  }
+  const wa = e.target.closest('[data-whats]');
+  if (wa) {
+    const s = L.byId.get(wa.dataset.whats) || L.current;
+    // WebP é a figurinha de verdade; sem WebP, manda o MP4
+    const fmt = s.webp ? 'webp' : 'mp4';
+    sendToWhatsApp(fmt === 'webp' ? s.webp : s.mp4, s.name, fmt);
+    Nuvem.countDownload(s.id).then((n) => showDownloads(s.id, n)).catch(() => {});
     return;
   }
   const dl = e.target.closest('[data-baixar]');
