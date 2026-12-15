@@ -415,6 +415,21 @@ a { color: var(--green); }
 .ad-box.small { min-height: 120px; }
 .ad-card { aspect-ratio: auto; min-height: 220px; }
 
+/* faixas laterais 160×600: fixas, só onde sobra espaço ao lado do conteúdo
+   (biblioteca tem 1200px de largura, editor 1400px) */
+.ad-rail {
+  display: none; position: fixed; top: 84px; z-index: 5;
+  width: 160px; height: min(600px, calc(100vh - 100px));
+}
+.ad-rail.left { left: 12px; }
+.ad-rail.right { right: 12px; }
+@media (min-width: 1580px) {
+  body:has(#pgBiblioteca:not([hidden])) .ad-rail { display: flex; }
+}
+@media (min-width: 1780px) {
+  body:has(#pgCriar:not([hidden])) .ad-rail { display: flex; }
+}
+
 /* ---------- detalhe */
 .modal-box.narrow { width: min(720px, 100%); }
 .modal-head h2 { word-break: break-word; }

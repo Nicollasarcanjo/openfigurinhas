@@ -20,6 +20,8 @@
  *   rodape   → banner largo no fim da página principal
  *   editor   → banner baixo embaixo da linha do tempo, na tela de criar
  *   lateral  → retângulo na lateral da tela de criar (300×250)
+ *   lateralEsquerda / lateralDireita → faixas fixas nas bordas da tela (160×600, "arranha-céu").
+ *              Só aparecem em telas largas (computador), sem cobrir o conteúdo.
  *   detalhe  → retângulo pequeno na janela de uma figurinha
  */
 window.ANUNCIOS = {
@@ -30,12 +32,15 @@ window.ANUNCIOS = {
     rodape: '',
     editor: '',
     lateral: '',
+    lateralEsquerda: '',
+    lateralDireita: '',
     detalhe: '',
   },
   // Vídeo obrigatório antes de salvar cada figurinha (anúncio premiado do Google Ad Manager).
   // unidade: caminho da unidade "Rewarded" criada no Ad Manager, ex.: '/1234567/openfigurinhas_premiado'.
   // Vazio = sem vídeo. Sem anúncio disponível (ou com bloqueador) a figurinha sai assim mesmo.
   video: {
+    // Rede do Ad Manager: 23411529762. Depois de criar a unidade, use '/23411529762/openfigurinhas_premiado'.
     unidade: '',
   },
 
