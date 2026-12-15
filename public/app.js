@@ -636,6 +636,13 @@ async function exportSticker() {
   pause();
   exporting = true;
   try {
+    // vídeo de anúncio antes de salvar: só sai a figurinha se assistir
+    if (window.Recompensa) {
+      busy(true, 'Carregando anúncio… sua figurinha sai logo depois', null);
+      const ad = await window.Recompensa.exibir();
+      busy(false);
+      if (ad === 'fechado') return toast('Assista o anúncio até o fim pra salvar a figurinha.', true);
+    }
     const M = await ensureMotor('Preparando');
     busy(true, 'Gerando figurinha…', 0);
     if (S.video.hasAudio == null && !S.video.isImage) {

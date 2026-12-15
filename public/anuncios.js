@@ -32,6 +32,13 @@ window.ANUNCIOS = {
     lateral: '',
     detalhe: '',
   },
+  // Vídeo obrigatório antes de salvar cada figurinha (anúncio premiado do Google Ad Manager).
+  // unidade: caminho da unidade "Rewarded" criada no Ad Manager, ex.: '/1234567/openfigurinhas_premiado'.
+  // Vazio = sem vídeo. Sem anúncio disponível (ou com bloqueador) a figurinha sai assim mesmo.
+  video: {
+    unidade: '',
+  },
+
   // contato mostrado na moldura dos espaços vazios
   contato: '',
 };
