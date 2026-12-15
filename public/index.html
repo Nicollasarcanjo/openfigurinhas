@@ -3,163 +3,254 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>OpenFigurinhas</title>
+  <title>OpenFigurinhas · Crie figurinhas pro WhatsApp de graça</title>
+  <meta name="description" content="Crie figurinhas pro WhatsApp de graça a partir de fotos, vídeos e GIFs, com ou sem som. Baixe figurinhas prontas da biblioteca.">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css">
+  <!-- Google AdSense -->
+  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-4585061416951305" crossorigin="anonymous"></script>
 </head>
 <body>
   <header class="topbar">
-    <div class="brand">
+    <a class="brand" href="#/">
       <img src="icon.svg" alt="" width="28" height="28">
       <span>OpenFigurinhas</span>
-    </div>
+    </a>
+    <nav class="nav">
+      <a href="#/" data-nav="biblioteca">Biblioteca</a>
+      <a href="#/criar" data-nav="criar">Criar</a>
+    </nav>
     <div class="top-actions">
-      <button id="btnNovo" class="btn ghost" hidden>Trocar vídeo</button>
-      <button id="btnPasta" class="btn ghost">Pasta de figurinhas</button>
+      <button id="btnNovo" class="btn ghost" hidden>Trocar arquivo</button>
+      <a class="btn primary" href="#/criar" id="btnCriarTopo">+ Criar figurinha</a>
     </div>
   </header>
 
   <main>
-    <!-- Tela inicial -->
-    <section id="welcome" class="welcome">
-      <div class="drop" id="drop">
-        <div class="drop-icon" aria-hidden="true">
-          <svg viewBox="0 0 48 48" width="48" height="48"><path d="M10 8h20l8 8v24a2 2 0 0 1-2 2H10a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2z" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/><path d="M20 22v12l10-6z" fill="currentColor"/></svg>
+    <!-- ============================================================ Biblioteca (página principal) -->
+    <section id="pgBiblioteca" class="page">
+      <div class="hero">
+        <div class="hero-text">
+          <span class="eyebrow">100% grátis · sem cadastro · feito no seu navegador</span>
+          <h1>Crie figurinhas pro WhatsApp <span class="hl">de graça</span></h1>
+          <p class="lead">Transforme fotos, vídeos e GIFs em figurinhas, com som ou sem. Corte o trecho, enquadre e baixe em segundos. Ou pegue uma pronta na biblioteca.</p>
+          <div class="hero-cta">
+            <a class="btn primary lg" href="#/criar">Criar figurinha grátis</a>
+            <button class="btn ghost lg" data-scroll="todas">Ver todas as figurinhas</button>
+          </div>
+          <div class="hero-stats" id="heroStats"></div>
         </div>
-        <h1>Figurinha com áudio pro WhatsApp</h1>
-        <p>Solte um vídeo aqui, escolha o trecho, enquadre e exporte.</p>
-        <label class="btn primary lg">
-          Escolher vídeo
-          <input type="file" id="fileVideo" accept="video/*,image/gif,.mkv,.mov" hidden>
-        </label>
-        <div class="progress" id="upProgress" hidden><div></div></div>
-        <p class="muted small" id="upLabel">MP4, MOV, WEBM, MKV ou GIF · tudo roda no seu computador</p>
+        <div class="hero-art" id="heroArt" aria-hidden="true"></div>
       </div>
+
+      <div class="features">
+        <div class="feature"><span class="f-ico">🖼️</span><b>De fotos</b><span class="muted small">Recorte qualquer foto e vire figurinha estática. Dá até pra colocar som.</span></div>
+        <div class="feature"><span class="f-ico">🎬</span><b>De vídeos</b><span class="muted small">Escolha até 5 segundos do vídeo e enquadre do jeito que quiser.</span></div>
+        <div class="feature"><span class="f-ico">✨</span><b>De GIFs</b><span class="muted small">GIF animado vira figurinha animada, pronta pro WhatsApp.</span></div>
+        <div class="feature"><span class="f-ico">🔊</span><b>Com ou sem som</b><span class="muted small">Mantenha o áudio, troque por uma música ou meme, ou tire o som.</span></div>
+      </div>
+
+      <div class="ad ad-banner" data-slot="topo"></div>
+
+      <section class="shelf">
+        <div class="shelf-head">
+          <h2>🔥 Mais baixadas</h2>
+          <button class="link" data-scroll="todas" data-ordem="baixadas">ver ranking</button>
+        </div>
+        <div class="grid grid-top" id="gridTop"></div>
+      </section>
+
+      <section class="shelf" id="todas">
+        <div class="shelf-head">
+          <h2>Todas as figurinhas <span class="muted count" id="countAll"></span></h2>
+          <div class="filters">
+            <input type="search" id="busca" placeholder="Buscar por nome ou autor" autocomplete="off">
+            <div class="seg" id="segOrdem">
+              <button data-v="recentes" class="on">Recentes</button>
+              <button data-v="baixadas">Mais baixadas</button>
+            </div>
+          </div>
+        </div>
+        <div class="grid" id="gridAll"></div>
+        <div class="more"><button class="btn" id="btnMais" hidden>Carregar mais</button></div>
+      </section>
+
+      <section class="steps">
+        <h2>Como criar sua figurinha</h2>
+        <div class="steps-row">
+          <div class="step"><span class="n">1</span><b>Escolha o arquivo</b><span class="muted small">Foto, vídeo ou GIF do seu computador.</span></div>
+          <div class="step"><span class="n">2</span><b>Corte e enquadre</b><span class="muted small">Selecione o trecho, ajuste o quadrado e o som.</span></div>
+          <div class="step"><span class="n">3</span><b>Pública ou privada</b><span class="muted small">Pública entra na biblioteca. Privada não fica salva.</span></div>
+          <div class="step"><span class="n">4</span><b>Mande no WhatsApp</b><span class="muted small">Baixe e cole na conversa. Pronto!</span></div>
+        </div>
+        <a class="btn primary lg" href="#/criar">Criar minha figurinha</a>
+      </section>
+
+      <div class="ad ad-banner" data-slot="rodape"></div>
     </section>
 
-    <!-- Editor -->
-    <section id="editor" class="editor" hidden>
-      <div class="col-main">
-        <div class="stage" id="stage">
-          <video id="video" playsinline preload="auto"></video>
-          <div class="crop" id="crop"><i></i><i></i><i></i><i></i></div>
-          <div class="stage-msg" id="stageMsg" hidden></div>
-        </div>
-
-        <div class="transport">
-          <button id="btnPlay" class="btn icon" title="Tocar trecho (espaço)">
-            <svg viewBox="0 0 24 24" width="20" height="20" class="i-play"><path d="M7 5v14l12-7z" fill="currentColor"/></svg>
-            <svg viewBox="0 0 24 24" width="20" height="20" class="i-pause"><path d="M7 5h4v14H7zM13 5h4v14h-4z" fill="currentColor"/></svg>
-          </button>
-          <span class="mono" id="timeLabel">0,0 s</span>
-          <span class="spacer"></span>
-          <span class="muted small">Duração</span>
-          <div class="chips" id="durChips">
-            <button data-d="1">1s</button>
-            <button data-d="2">2s</button>
-            <button data-d="3">3s</button>
-            <button data-d="4">4s</button>
-            <button data-d="5">5s</button>
+    <!-- ============================================================ Criar -->
+    <section id="pgCriar" class="page" hidden>
+      <section id="welcome" class="welcome">
+        <div class="drop" id="drop">
+          <div class="drop-icon" aria-hidden="true">
+            <svg viewBox="0 0 48 48" width="48" height="48"><path d="M10 8h20l8 8v24a2 2 0 0 1-2 2H10a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2z" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/><path d="M20 22v12l10-6z" fill="currentColor"/></svg>
           </div>
+          <h1>Criar figurinha</h1>
+          <p>Solte uma foto, vídeo ou GIF aqui. Depois é só escolher o trecho, enquadrar e gerar.</p>
+          <label class="btn primary lg">
+            Escolher arquivo
+            <input type="file" id="fileVideo" accept="image/*,video/*,.mkv,.mov" hidden>
+          </label>
+          <div class="progress" id="upProgress" hidden><div></div></div>
+          <p class="muted small" id="upLabel">JPG, PNG, WEBP, MP4, MOV, WEBM, MKV ou GIF · tudo é feito no seu navegador</p>
         </div>
+      </section>
 
-        <div class="timeline" id="timeline">
-          <canvas id="thumbs"></canvas>
-          <div class="shade" id="shadeL"></div>
-          <div class="shade" id="shadeR"></div>
-          <div class="sel" id="sel">
-            <div class="h l" data-h="l"></div>
-            <div class="h r" data-h="r"></div>
-            <span class="sel-label" id="selLabel"></span>
+      <section id="editor" class="editor" hidden>
+        <div class="col-main">
+          <div class="stage" id="stage">
+            <video id="video" playsinline preload="auto"></video>
+            <img id="photo" alt="">
+            <div class="crop" id="crop"><i></i><i></i><i></i><i></i></div>
+            <div class="stage-msg" id="stageMsg" hidden></div>
           </div>
-          <div class="playhead" id="playhead"></div>
-        </div>
 
-        <div class="nums">
-          <label>Início <input type="number" id="inStart" step="0.1" min="0"> s</label>
-          <label>Duração <input type="number" id="inDur" step="0.1" min="0.3" max="5"> s</label>
-          <span class="muted small" id="totalLabel"></span>
-        </div>
-      </div>
-
-      <aside class="col-side">
-        <div class="card">
-          <div class="card-head"><h3>Prévia</h3><span class="muted small">512 × 512</span></div>
-          <div class="preview checker"><canvas id="previewCanvas" width="512" height="512"></canvas></div>
-        </div>
-
-        <div class="card">
-          <h3>Enquadramento</h3>
-          <div class="seg" id="segMode">
-            <button data-v="crop" class="on">Cortar quadrado</button>
-            <button data-v="fit">Vídeo inteiro</button>
-          </div>
-          <div id="cropOpts">
-            <label class="range">
-              <span>Zoom <b id="zoomLabel">1,0×</b></span>
-              <input type="range" id="zoom" min="1" max="4" step="0.01" value="1">
-            </label>
-            <p class="muted small">Arraste o quadrado no vídeo. Rodinha do mouse = zoom.</p>
-          </div>
-          <div id="fitOpts" hidden>
-            <label class="check"><input type="checkbox" id="transp" checked> Fundo transparente na WebP</label>
-            <label class="inline">Cor do fundo <input type="color" id="bg" value="#000000"></label>
-          </div>
-        </div>
-
-        <div class="card">
-          <h3>Áudio</h3>
-          <div class="seg" id="segAudio">
-            <button data-v="original" class="on">Original</button>
-            <button data-v="replace">Trocar</button>
-            <button data-v="mute">Sem som</button>
-          </div>
-          <div id="replaceOpts" hidden>
-            <div class="inline">
-              <label class="btn small">
-                Escolher áudio
-                <input type="file" id="fileAudio" accept="audio/*,video/*" hidden>
-              </label>
-              <span class="muted small ellipsis" id="audioName">nenhum arquivo</span>
+          <div class="transport">
+            <button id="btnPlay" class="btn icon" title="Tocar trecho (espaço)">
+              <svg viewBox="0 0 24 24" width="20" height="20" class="i-play"><path d="M7 5v14l12-7z" fill="currentColor"/></svg>
+              <svg viewBox="0 0 24 24" width="20" height="20" class="i-pause"><path d="M7 5h4v14H7zM13 5h4v14h-4z" fill="currentColor"/></svg>
+            </button>
+            <span class="mono" id="timeLabel">0,0 s</span>
+            <span class="spacer"></span>
+            <span class="muted small">Duração</span>
+            <div class="chips" id="durChips">
+              <button data-d="1">1s</button>
+              <button data-d="2">2s</button>
+              <button data-d="3">3s</button>
+              <button data-d="4">4s</button>
+              <button data-d="5">5s</button>
             </div>
-            <label class="range">
-              <span>Começar o áudio em <b id="audioStartLabel">0,0 s</b></span>
-              <input type="range" id="audioStart" min="0" max="0" step="0.05" value="0" disabled>
-            </label>
           </div>
-          <label class="range" id="volRow">
-            <span>Volume <b id="volLabel">100%</b></span>
-            <input type="range" id="vol" min="0" max="2" step="0.05" value="1">
-          </label>
-          <p class="muted small" id="audioNote"></p>
+
+          <div class="timeline" id="timeline">
+            <canvas id="thumbs"></canvas>
+            <div class="shade" id="shadeL"></div>
+            <div class="shade" id="shadeR"></div>
+            <div class="sel" id="sel">
+              <div class="h l" data-h="l"></div>
+              <div class="h r" data-h="r"></div>
+              <span class="sel-label" id="selLabel"></span>
+            </div>
+            <div class="playhead" id="playhead"></div>
+          </div>
+
+          <div class="nums">
+            <label class="only-video">Início <input type="number" id="inStart" step="0.1" min="0"> s</label>
+            <label>Duração <input type="number" id="inDur" step="0.1" min="0.3" max="5"> s</label>
+            <span class="muted small" id="totalLabel"></span>
+          </div>
+
+          <div class="ad ad-banner slim" data-slot="editor"></div>
         </div>
 
-        <div class="card">
-          <h3>Exportar</h3>
-          <label class="field">Nome
-            <input type="text" id="name" placeholder="minha-figurinha" maxlength="40">
-          </label>
-          <label class="check"><input type="checkbox" id="fmtMp4" checked> <span><b>MP4 com áudio</b><br><span class="muted small">vira figurinha com som no WhatsApp</span></span></label>
-          <label class="check"><input type="checkbox" id="fmtWebp" checked> <span><b>WebP animada</b><br><span class="muted small">figurinha sem som, direto no WhatsApp Web</span></span></label>
-          <button id="btnExport" class="btn primary block lg">Gerar figurinha</button>
-        </div>
-      </aside>
+        <aside class="col-side">
+          <div class="card">
+            <div class="card-head"><h3>Prévia</h3><span class="muted small">512 × 512</span></div>
+            <div class="preview checker"><canvas id="previewCanvas" width="512" height="512"></canvas></div>
+          </div>
+
+          <div class="card">
+            <h3>Enquadramento</h3>
+            <div class="seg" id="segMode">
+              <button data-v="crop" class="on">Cortar quadrado</button>
+              <button data-v="fit">Imagem inteira</button>
+            </div>
+            <div id="cropOpts">
+              <label class="range">
+                <span>Zoom <b id="zoomLabel">1,0×</b></span>
+                <input type="range" id="zoom" min="1" max="4" step="0.01" value="1">
+              </label>
+              <p class="muted small">Arraste o quadrado. Rodinha do mouse = zoom.</p>
+            </div>
+            <div id="fitOpts" hidden>
+              <label class="check"><input type="checkbox" id="transp" checked> Fundo transparente na WebP</label>
+              <label class="inline">Cor do fundo <input type="color" id="bg" value="#000000"></label>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>Áudio</h3>
+            <div class="seg" id="segAudio">
+              <button data-v="original" class="on">Original</button>
+              <button data-v="replace">Trocar</button>
+              <button data-v="mute">Sem som</button>
+            </div>
+            <div id="replaceOpts" hidden>
+              <div class="inline">
+                <label class="btn small">
+                  Escolher áudio
+                  <input type="file" id="fileAudio" accept="audio/*,video/*" hidden>
+                </label>
+                <span class="muted small ellipsis" id="audioName">nenhum arquivo</span>
+              </div>
+              <label class="range">
+                <span>Começar o áudio em <b id="audioStartLabel">0,0 s</b></span>
+                <input type="range" id="audioStart" min="0" max="0" step="0.05" value="0" disabled>
+              </label>
+            </div>
+            <label class="range" id="volRow">
+              <span>Volume <b id="volLabel">100%</b></span>
+              <input type="range" id="vol" min="0" max="2" step="0.05" value="1">
+            </label>
+            <p class="muted small" id="audioNote"></p>
+          </div>
+
+          <div class="card">
+            <h3>Publicar</h3>
+            <label class="field">Nome da figurinha
+              <input type="text" id="name" placeholder="Ex.: Gato surpreso" maxlength="40">
+            </label>
+            <label class="field">Autor
+              <input type="text" id="author" placeholder="Seu nome ou @" maxlength="40">
+            </label>
+            <div class="seg vis" id="segVis">
+              <button data-v="privada" class="on">🔒 Privada</button>
+              <button data-v="publica">🌎 Pública</button>
+            </div>
+            <p class="muted small" id="visNote"></p>
+            <label class="check"><input type="checkbox" id="fmtMp4" checked> <span><b id="fmtMp4Title">MP4 com áudio</b><br><span class="muted small" id="fmtMp4Note">vira figurinha com som no WhatsApp</span></span></label>
+            <label class="check"><input type="checkbox" id="fmtWebp" checked> <span><b id="fmtWebpTitle">WebP animada</b><br><span class="muted small" id="fmtWebpNote">figurinha sem som, direto no WhatsApp Web</span></span></label>
+            <button id="btnExport" class="btn primary block lg">Gerar figurinha</button>
+          </div>
+
+          <div class="ad ad-box" data-slot="lateral"></div>
+        </aside>
+      </section>
     </section>
   </main>
 
-  <!-- Resultado -->
+  <footer class="foot">
+    <span><b>OpenFigurinhas</b> · crie figurinhas pro WhatsApp de graça</span>
+    <span class="spacer"></span>
+    <a href="https://github.com/Nicollasarcanjo/openfigurinhas" target="_blank" rel="noopener">Código aberto no GitHub</a>
+    <span class="muted small">Não é afiliado ao WhatsApp.</span>
+  </footer>
+
+  <!-- Resultado da criação -->
   <div class="modal" id="modal" hidden>
     <div class="modal-box">
       <div class="modal-head">
-        <h2>Figurinha pronta 🎉</h2>
+        <h2 id="resultTitle">Figurinha pronta 🎉</h2>
         <button class="btn icon ghost" id="btnFechar" title="Fechar">✕</button>
       </div>
+      <div class="result-info" id="resultInfo"></div>
       <div class="results" id="results"></div>
       <div class="howto">
         <div class="how" id="howMp4">
           <h4>Com som (MP4)</h4>
           <ol>
-            <li>Clique em <b>Copiar arquivo</b> e cole (Ctrl+V) na conversa com você mesmo no WhatsApp. Ou arraste o MP4.</li>
+            <li>Baixe o MP4 e mande na conversa com você mesmo no WhatsApp.</li>
             <li>No celular, salve o vídeo na galeria.</li>
             <li>Em qualquer conversa: figurinhas → <b>Criar</b> → escolha o vídeo.</li>
             <li>No editor, toque no ícone de som e mantenha o <b>áudio original</b>. Envie e favorite ⭐</li>
@@ -169,16 +260,39 @@
           <h4>Sem som (WebP)</h4>
           <ol>
             <li>Abra o WhatsApp Web ou Desktop.</li>
-            <li>Arraste o arquivo <b>.webp</b> pra conversa (ou copie e cole).</li>
-            <li>Ele vai direto como figurinha animada. Favorite pra reusar.</li>
+            <li>Arraste o arquivo <b>.webp</b> baixado pra conversa.</li>
+            <li>Ele vai direto como figurinha. Favorite pra reusar.</li>
           </ol>
         </div>
       </div>
       <div class="modal-foot">
         <a class="btn whats" href="https://web.whatsapp.com/" target="_blank" rel="noopener">Abrir WhatsApp Web</a>
-        <a class="btn ghost" href="whatsapp://">Abrir WhatsApp Desktop</a>
         <span class="spacer"></span>
-        <button class="btn ghost" id="btnPasta2">Abrir pasta</button>
+        <a class="btn ghost" href="#/" id="btnVerBiblioteca" hidden>Ver na biblioteca</a>
+        <button class="btn ghost" id="btnOutra">Criar outra</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Detalhe de uma figurinha da biblioteca -->
+  <div class="modal" id="modalSticker" hidden>
+    <div class="modal-box narrow">
+      <div class="modal-head">
+        <div>
+          <h2 id="stName"></h2>
+          <span class="muted" id="stMeta"></span>
+        </div>
+        <button class="btn icon ghost" id="btnFecharSt" title="Fechar">✕</button>
+      </div>
+      <div class="st-body">
+        <div class="st-media checker" id="stMedia"></div>
+        <div class="st-side">
+          <div class="st-stats" id="stStats"></div>
+          <div class="st-acts" id="stActs"></div>
+          <button class="btn ghost small" id="btnShare">Copiar link da figurinha</button>
+          <button class="link small report" id="btnDenunciar">Denunciar figurinha</button>
+          <div class="ad ad-box small" data-slot="detalhe"></div>
+        </div>
       </div>
     </div>
   </div>
@@ -186,10 +300,16 @@
   <div class="busy" id="busy" hidden>
     <div class="spinner"></div>
     <p id="busyLabel">Gerando figurinha…</p>
+    <div class="progress busy-bar" id="busyBar" hidden><div></div></div>
   </div>
 
   <div class="toast" id="toast" role="status"></div>
 
+  <script src="config.js"></script>
+  <script src="anuncios.js"></script>
+  <script src="nuvem.js"></script>
   <script src="app.js"></script>
+  <script src="biblioteca.js"></script>
+  <script type="module" src="motor.js"></script>
 </body>
 </html>

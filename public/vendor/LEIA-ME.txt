@@ -1,0 +1,4 @@
+ffmpeg.wasm (MIT): @ffmpeg/ffmpeg 0.12.15 e @ffmpeg/util 0.12.2, arquivos dist/esm copiados sem alteração.
+A versão fica no nome da pasta pra poder ir pro cache por 1 ano (veja _headers).
+O núcleo (@ffmpeg/core 0.12.10, ~30 MB) é baixado do CDN unpkg em tempo de execução: veja config.js.
+https://github.com/ffmpegwasm/ffmpeg.wasm

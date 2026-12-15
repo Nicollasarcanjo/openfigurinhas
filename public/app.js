@@ -11,7 +11,10 @@ const MAX_DUR = 5; // WhatsApp guarda até 5 s de áudio em figurinha feita de v
 const MIN_DUR = 0.3;
 
 const S = {
-  video: null, // { id, url, name, duration, hasAudio }
+  video: null, // { file, url, name, isImage, isGif, hasAudio }
+  kind: 'video', // 'video' | 'image'
+  imgPlaying: false,
+  vis: 'privada',
   W: 0, H: 0, duration: 0,
   start: 0, dur: 3,
   mode: 'crop', cx: 0.5, cy: 0.5, zoom: 1,
@@ -21,6 +24,9 @@ const S = {
 };
 
 const video = $('#video');
+const photo = $('#photo');
+const srcEl = () => (S.kind === 'image' ? photo : video);
+const isPlaying = () => (S.kind === 'image' ? S.imgPlaying : !video.paused);
 const audioEl = new Audio();
 audioEl.preload = 'auto';
 const stage = $('#stage');
@@ -42,38 +48,12 @@ function toast(msg, error = false) {
   toastTimer = setTimeout(() => t.classList.remove('show'), error ? 5000 : 2600);
 }
 
-function busy(on, label = 'Gerando figurinha…') {
+function busy(on, label = 'Gerando figurinha…', ratio = null) {
   $('#busy').hidden = !on;
   $('#busyLabel').textContent = label;
-}
-
-async function api(path, body) {
-  const r = await fetch(path, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: body ? JSON.stringify(body) : '{}',
-  });
-  let d;
-  try { d = await r.json(); } catch (_) { d = {}; }
-  if (!r.ok) throw new Error(d.error || `Erro ${r.status}`);
-  return d;
-}
-
-function upload(file, onProgress) {
-  return new Promise((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    xhr.open('POST', '/api/upload');
-    xhr.setRequestHeader('x-filename', encodeURIComponent(file.name));
-    xhr.upload.onprogress = (e) => e.lengthComputable && onProgress && onProgress(e.loaded / e.total);
-    xhr.onload = () => {
-      let d;
-      try { d = JSON.parse(xhr.responseText); } catch (_) { d = { error: 'Resposta inválida do servidor.' }; }
-      if (xhr.status < 300) resolve(d);
-      else reject(new Error(d.error || 'Falha no envio.'));
-    };
-    xhr.onerror = () => reject(new Error('Sem conexão com o OpenFigurinhas. Ele ainda está aberto?'));
-    xhr.send(file);
-  });
+  const bar = $('#busyBar');
+  bar.hidden = ratio == null;
+  if (ratio != null) bar.firstElementChild.style.width = `${Math.round(clamp(ratio, 0, 1) * 100)}%`;
 }
 
 function loadInto(el, url, timeoutMs = 8000) {
@@ -97,68 +77,181 @@ function loadInto(el, url, timeoutMs = 8000) {
   });
 }
 
+function loadImg(url, timeoutMs = 15000) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('não abriu')), timeoutMs);
+    photo.onload = () => { clearTimeout(timer); photo.naturalWidth ? resolve() : reject(new Error('sem imagem')); };
+    photo.onerror = () => { clearTimeout(timer); reject(new Error('não abriu')); };
+    photo.src = url;
+  });
+}
+
 const once = (el, ev) => new Promise((r) => el.addEventListener(ev, r, { once: true }));
 
-// ------------------------------------------------------------------ carregar vídeo
+// URLs locais (blob:) dos arquivos abertos; liberadas quando troca de arquivo
+const blobUrls = { video: [], audio: [], out: [] };
+function localUrl(group, blob) {
+  const u = URL.createObjectURL(blob);
+  blobUrls[group].push(u);
+  return u;
+}
+function freeUrls(group) {
+  blobUrls[group].forEach((u) => URL.revokeObjectURL(u));
+  blobUrls[group] = [];
+}
+
+// ------------------------------------------------------------------ motor (ffmpeg no navegador)
+
+function motor() {
+  return window.Motor
+    ? Promise.resolve(window.Motor)
+    : new Promise((r) => window.addEventListener('motor-pronto', () => r(window.Motor), { once: true }));
+}
+
+// Garante o motor carregado. Na primeira vez baixa ~30 MB (depois fica no cache do navegador).
+async function ensureMotor(what = 'Preparando') {
+  const M = await motor();
+  if (M.ready) return M;
+  const show = (st) => {
+    if (st.phase === 'download') {
+      busy(true, `${what}: baixando o motor de figurinhas (só na primeira vez)…`, st.ratio || 0);
+    } else if (st.phase === 'init') {
+      busy(true, `${what}: iniciando o motor…`, 1);
+    }
+  };
+  M.onState(show);
+  show({ phase: 'download', ratio: 0 });
+  try {
+    await M.load();
+  } finally {
+    M.onState(() => {});
+  }
+  return M;
+}
+
+// Já começa a baixar o motor em segundo plano quando a pessoa entra na tela de criar
+function prefetchMotor() {
+  motor().then((M) => M.load()).catch(() => {});
+}
+
+// ------------------------------------------------------------------ carregar arquivo
+
+const IMG_EXT = /\.(jpe?g|png|webp|bmp|avif|tiff?|heic|heif)$/i;
+const isImageFile = (f) => (f.type ? f.type.startsWith('image/') && f.type !== 'image/gif' : IMG_EXT.test(f.name));
 
 async function openVideo(file) {
+  if (currentRoute().page !== 'criar') location.hash = '#/criar';
   if (!file) return;
+  if (file.type.startsWith('audio/')) {
+    toast('Esse arquivo é só áudio. Escolha uma foto, vídeo ou GIF (o áudio entra depois, em "Trocar").', true);
+    return;
+  }
   pause();
-  const prog = $('#upProgress');
   const label = $('#upLabel');
   const original = label.textContent;
   showWelcome(true);
-  prog.hidden = false;
-  prog.firstElementChild.style.width = '0%';
-  label.textContent = `Enviando ${file.name}…`;
+  freeUrls('video');
   try {
-    const info = await upload(file, (p) => (prog.firstElementChild.style.width = `${Math.round(p * 100)}%`));
-    if (!info.hasVideo) throw new Error('Esse arquivo não tem vídeo. Use "Trocar áudio" pra áudios.');
-    label.textContent = 'Abrindo vídeo…';
+    const image = isImageFile(file);
+    let url = localUrl('video', file);
+    let hasAudio = null; // descoberto pelo motor (null = ainda não sei)
 
-    let url = info.url;
-    try {
-      await loadInto(video, url);
-      if (!video.videoWidth) throw new Error('sem imagem');
-    } catch (_) {
-      label.textContent = 'Convertendo pra prévia (formato que o navegador não toca)…';
-      const pv = await api(`/api/preview/${info.id}`);
-      url = pv.url;
-      await loadInto(video, url, 20000);
+    if (image) {
+      label.textContent = 'Abrindo foto…';
+      try {
+        await loadImg(url);
+      } catch (_) {
+        const M = await ensureMotor('Convertendo a foto');
+        busy(true, 'Convertendo a foto pra prévia…');
+        url = localUrl('video', await M.preview(file, true));
+        await loadImg(url);
+      }
+      video.removeAttribute('src');
+      video.load();
+      S.kind = 'image';
+      S.W = photo.naturalWidth;
+      S.H = photo.naturalHeight;
+      S.duration = MAX_DUR; // foto não tem tempo: a duração só vale pro MP4 com som
+      hasAudio = false;
+    } else {
+      label.textContent = 'Abrindo vídeo…';
+      try {
+        await loadInto(video, url);
+        if (!video.videoWidth) throw new Error('sem imagem');
+      } catch (_) {
+        // GIF, MKV, HEVC… o navegador não toca: o motor gera uma prévia em MP4
+        const M = await ensureMotor('Abrindo o vídeo');
+        busy(true, 'Convertendo pra prévia (formato que o navegador não toca)…');
+        const info = await M.probe(file);
+        if (!info.hasVideo) throw new Error('Não achei imagem nesse arquivo.');
+        hasAudio = info.hasAudio;
+        url = localUrl('video', await M.preview(file, false));
+        await loadInto(video, url, 20000);
+      }
+      photo.removeAttribute('src');
+      S.kind = 'video';
+      S.W = video.videoWidth;
+      S.H = video.videoHeight;
+      S.duration = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 0;
+      if (/\.gif$/i.test(file.name) || file.type === 'image/gif') hasAudio = false;
     }
+    busy(false);
 
-    S.video = { ...info, url };
-    S.W = video.videoWidth;
-    S.H = video.videoHeight;
-    S.duration = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : info.duration || 0;
+    S.video = { file, url, name: file.name, isImage: image, isGif: /\.gif$/i.test(file.name) || file.type === 'image/gif', hasAudio };
     S.start = 0;
     S.dur = Math.min(3, MAX_DUR, S.duration);
+    $('#editor').classList.toggle('is-image', S.kind === 'image');
     S.cx = 0.5;
     S.cy = 0.5;
     S.zoom = 1;
     $('#zoom').value = 1;
-    $('#name').value = file.name.replace(/\.[^.]+$/, '').slice(0, 40);
+    $('#name').value = file.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').slice(0, 40);
 
-    if (!info.hasAudio && S.audioMode === 'original') setAudioMode('mute');
-    $('#segAudio [data-v="original"]').disabled = !info.hasAudio;
+    // cada arquivo novo começa com o som dele (ou sem som / o áudio trocado, se já tiver um)
+    S._mp4Touched = false;
+    $('#fmtMp4').checked = S.kind === 'video';
+    $('#fmtWebp').checked = true;
+    applyHasAudio(hasAudio);
 
     showWelcome(false);
     layout();
     syncAll();
-    video.currentTime = 0;
+    if (S.kind === 'video') video.currentTime = 0;
     buildThumbs();
+
+    // ainda não sei se o vídeo tem som: o motor descobre em segundo plano
+    if (hasAudio == null) {
+      const current = S.video;
+      motor()
+        .then((M) => M.load().then(() => M.probe(file)))
+        .then((info) => { if (S.video === current) applyHasAudio(info.hasAudio); })
+        .catch(() => {});
+    }
   } catch (e) {
+    busy(false);
     toast(e.message, true);
   } finally {
-    prog.hidden = true;
     label.textContent = original;
   }
+}
+
+// hasAudio: true / false / null (desconhecido → deixa "Original" ligado até saber)
+function applyHasAudio(hasAudio) {
+  if (S.video) S.video.hasAudio = hasAudio;
+  const known = hasAudio !== null && hasAudio !== undefined;
+  if (hasAudio || !known) {
+    if (!(S.audioMode === 'replace' && S.audio)) S.audioMode = 'original';
+  } else if (S.audioMode !== 'replace' || !S.audio) {
+    S.audioMode = 'mute';
+  }
+  $('#segAudio [data-v="original"]').disabled = known && !hasAudio;
+  setAudioMode(S.audioMode);
 }
 
 function showWelcome(on) {
   $('#welcome').hidden = !on;
   $('#editor').hidden = on;
-  $('#btnNovo').hidden = on || !S.video;
+  $('#btnNovo').hidden = on || !S.video || currentRoute().page !== 'criar';
 }
 
 // ------------------------------------------------------------------ miniaturas
@@ -175,7 +268,7 @@ async function buildThumbs() {
   const ctx = canvas.getContext('2d');
   ctx.fillStyle = '#161b20';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
-  if (!S.video || !S.duration) return;
+  if (!S.video || !S.duration || S.kind === 'image') return;
 
   const cellW = clamp(h * (S.W / S.H), 40, 140) * dpr;
   const n = Math.max(1, Math.ceil(canvas.width / cellW));
@@ -294,7 +387,9 @@ function syncTimeline() {
   $('#inDur').value = S.dur.toFixed(1);
   $('#inStart').max = Math.max(0, S.duration - MIN_DUR).toFixed(1);
   $('#inDur').max = Math.min(MAX_DUR, S.duration).toFixed(1);
-  $('#totalLabel').textContent = `vídeo de ${fmt(S.duration)}`;
+  $('#totalLabel').textContent = S.kind === 'image'
+    ? 'foto · a duração vale pro MP4 com som'
+    : `vídeo de ${fmt(S.duration)}`;
   document.querySelectorAll('#durChips button').forEach((b) => {
     const d = Number(b.dataset.d);
     b.disabled = d > S.duration + 0.05;
@@ -359,11 +454,15 @@ function tlTime(e) {
 
 function seek(t) {
   if (!S.duration) return;
-  video.currentTime = clamp(t, 0, S.duration);
+  if (S.kind === 'video') video.currentTime = clamp(t, 0, S.duration);
   syncAudioPosition();
 }
 
 function syncAudioPosition() {
+  if (S.kind === 'image') {
+    if (S.audio) try { audioEl.currentTime = S.audioStart; } catch (_) { /* carregando */ }
+    return;
+  }
   if (S.audioMode === 'replace' && S.audio) {
     const off = clamp(video.currentTime - S.start, 0, S.dur);
     try { audioEl.currentTime = S.audioStart + off; } catch (_) { /* ainda carregando */ }
@@ -372,6 +471,18 @@ function syncAudioPosition() {
 
 function play() {
   if (!S.video) return;
+  if (S.kind === 'image') {
+    if (S.audioMode !== 'replace' || !S.audio) {
+      toast('Foto não tem som. Em "Áudio", use Trocar pra colocar uma música ou meme.');
+      return;
+    }
+    applyAudio();
+    syncAudioPosition();
+    audioEl.play().catch(() => {});
+    S.imgPlaying = true;
+    $('#btnPlay').classList.add('playing');
+    return;
+  }
   if (video.currentTime < S.start - 0.05 || video.currentTime >= S.start + S.dur - 0.05) seek(S.start);
   applyAudio();
   video.play().catch(() => {});
@@ -383,6 +494,7 @@ function play() {
 }
 
 function pause() {
+  S.imgPlaying = false;
   video.pause();
   audioEl.pause();
   $('#btnPlay').classList.remove('playing');
@@ -396,7 +508,15 @@ function applyAudio() {
 }
 
 function tick() {
-  if (S.video && S.duration) {
+  if (S.video && S.kind === 'image') {
+    let t = 0;
+    if (S.imgPlaying) {
+      t = audioEl.currentTime - S.audioStart;
+      if (t >= S.dur - 0.02 || audioEl.ended) { syncAudioPosition(); audioEl.play().catch(() => {}); t = 0; }
+    }
+    $('#timeLabel').textContent = `${fmt(Math.max(0, t))} / ${fmt(S.dur)}`;
+    drawPreview();
+  } else if (S.video && S.duration) {
     if (!video.paused && video.currentTime >= S.start + S.dur - 0.02) {
       video.currentTime = S.start;
       syncAudioPosition();
@@ -411,10 +531,11 @@ function tick() {
 function drawPreview() {
   const c = pctx.canvas;
   pctx.clearRect(0, 0, c.width, c.height);
-  if (!S.W || video.readyState < 2) return;
+  const el = srcEl();
+  if (!S.W || (S.kind === 'image' ? !photo.naturalWidth : video.readyState < 2)) return;
   if (S.mode === 'crop') {
     const p = cropPx();
-    pctx.drawImage(video, p.x, p.y, p.s, p.s, 0, 0, c.width, c.height);
+    pctx.drawImage(el, p.x, p.y, p.s, p.s, 0, 0, c.width, c.height);
   } else {
     if (!S.transparent) {
       pctx.fillStyle = S.bg;
@@ -423,7 +544,7 @@ function drawPreview() {
     const sc = Math.min(c.width / S.W, c.height / S.H);
     const dw = S.W * sc;
     const dh = S.H * sc;
-    pctx.drawImage(video, (c.width - dw) / 2, (c.height - dh) / 2, dw, dh);
+    pctx.drawImage(el, (c.width - dw) / 2, (c.height - dh) / 2, dw, dh);
   }
 }
 
@@ -439,11 +560,14 @@ function setAudioMode(m) {
     replace: 'Usa outro áudio (música, meme, sua voz) no lugar do som do vídeo.',
     mute: 'A figurinha fica sem som.',
   };
-  $('#audioNote').textContent = S.video && !S.video.hasAudio && m !== 'replace'
-    ? 'Esse vídeo não tem som. Use "Trocar" pra colocar um áudio.'
+  if (S.kind === 'image') notes.mute = 'Vira figurinha sem som. Use "Trocar" pra colocar um áudio.';
+  $('#audioNote').textContent = S.video && S.video.hasAudio === false && m === 'original'
+    ? `Esse ${S.kind === 'image' ? 'arquivo' : 'vídeo'} não tem som. Use "Trocar" pra colocar um áudio.`
     : notes[m];
   applyAudio();
-  if (!video.paused) play();
+  if (S.kind === 'image' && m !== 'replace') pause();
+  else if (isPlaying()) play();
+  syncFormatLabels();
 }
 
 function syncAudioRange() {
@@ -463,16 +587,25 @@ function syncAudioRange() {
 async function openAudio(file) {
   if (!file) return;
   busy(true, 'Carregando áudio…');
+  freeUrls('audio');
   try {
-    const info = await upload(file);
-    if (!info.hasAudio) throw new Error('Esse arquivo não tem áudio.');
-    await loadInto(audioEl, info.url, 15000).catch(() => {
+    const url = localUrl('audio', file);
+    let duration = null;
+    try {
+      await loadInto(audioEl, url, 15000);
+      if (Number.isFinite(audioEl.duration) && audioEl.duration > 0) duration = audioEl.duration;
+    } catch (_) {
+      // o navegador não toca esse formato: o motor confere se tem som e quanto dura
+      const M = await ensureMotor('Lendo o áudio');
+      const info = await M.probeAudio(file);
+      if (!info.hasAudio) throw new Error('Esse arquivo não tem áudio.');
+      duration = info.duration;
       toast('O navegador não toca esse áudio na prévia, mas ele vai entrar na figurinha.');
-    });
-    S.audio = { ...info, duration: Number.isFinite(audioEl.duration) && audioEl.duration > 0 ? audioEl.duration : info.duration };
+    }
+    S.audio = { file, url, name: file.name, duration };
     S.audioStart = 0;
-    $('#audioName').textContent = info.name;
-    $('#audioName').title = info.name;
+    $('#audioName').textContent = file.name;
+    $('#audioName').title = file.name;
     syncAudioRange();
     setAudioMode('replace');
   } catch (e) {
@@ -484,59 +617,111 @@ async function openAudio(file) {
 
 // ------------------------------------------------------------------ exportar
 
+let exporting = false;
 async function exportSticker() {
-  if (!S.video) return;
+  if (!S.video || exporting) return;
   const formats = [];
   if ($('#fmtMp4').checked) formats.push('mp4');
   if ($('#fmtWebp').checked) formats.push('webp');
+  const pub = S.vis === 'publica';
+  if (pub && !formats.includes('webp')) formats.push('webp'); // a vitrine mostra a WebP
   if (!formats.length) return toast('Marque pelo menos um formato.', true);
   if (S.audioMode === 'replace' && !S.audio) return toast('Escolha o arquivo de áudio primeiro.', true);
+  const name = $('#name').value.trim().slice(0, 40);
+  const author = $('#author').value.trim().slice(0, 40);
+  if (pub && !name) { $('#name').focus(); return toast('Dê um nome pra figurinha antes de publicar.', true); }
+  if (pub && !window.Nuvem.configured) return toast('A biblioteca pública ainda não foi configurada (veja config.js).', true);
+  try { localStorage.setItem('of-autor', author); } catch (_) { /* sem storage */ }
 
   pause();
-  busy(true);
+  exporting = true;
   try {
-    const d = await api('/api/export', {
-      videoId: S.video.id,
+    const M = await ensureMotor('Preparando');
+    busy(true, 'Gerando figurinha…', 0);
+    if (S.video.hasAudio == null && !S.video.isImage) {
+      const info = await M.probe(S.video.file);
+      applyHasAudio(info.hasAudio);
+    }
+    const r = await M.exportSticker({
+      file: S.video.file,
+      isImage: S.kind === 'image',
+      hasAudio: !!S.video.hasAudio,
       start: S.start,
       duration: S.dur,
       mode: S.mode,
       crop: cropFractions(),
       bg: S.bg,
       transparent: S.transparent,
-      audio: { mode: S.audioMode, id: S.audio && S.audio.id, start: S.audioStart, volume: S.vol },
+      audio: { mode: S.audioMode, file: S.audio && S.audio.file, start: S.audioStart, volume: S.vol },
       formats,
-      name: $('#name').value,
-    });
-    showResults(d.outputs);
+      thumb: pub,
+    }, (label, ratio) => busy(true, label, ratio));
+
+    freeUrls('out');
+    for (const o of r.outputs) o.url = localUrl('out', o.blob);
+
+    let sticker = null;
+    if (pub) {
+      busy(true, 'Publicando na biblioteca…', null);
+      try {
+        sticker = await window.Nuvem.publish({
+          name,
+          author: author || 'Anônimo',
+          kind: S.kind === 'image' ? 'foto' : S.video.isGif ? 'gif' : 'video',
+          hasAudio: r.outputs.some((o) => o.format === 'mp4' && o.audio),
+          duration: S.kind === 'image' && !formats.includes('mp4') ? null : Number(r.duration.toFixed(2)),
+          outputs: r.outputs,
+          thumb: r.thumb,
+        });
+      } catch (e) {
+        console.error(e);
+        toast(`Não consegui publicar: ${e.message}. A figurinha está pronta pra baixar.`, true);
+      }
+    }
+    showResults({ outputs: r.outputs, name, sticker });
+    if (sticker) loadLibrary();
   } catch (e) {
+    console.error(e);
     toast(e.message, true);
   } finally {
+    exporting = false;
     busy(false);
   }
 }
 
-function showResults(outputs) {
+function fileName(name, ext) {
+  const base = String(name || 'figurinha')
+    .normalize('NFD').replace(/[̀-ͯ]/g, '')
+    .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
+  return `${base || 'figurinha'}.${ext}`;
+}
+
+function showResults(d) {
+  const outputs = d.outputs;
   S.lastOutputs = outputs;
+  const pub = !!d.sticker;
+  $('#resultTitle').textContent = pub ? 'Figurinha publicada 🎉' : 'Figurinha pronta 🎉';
+  $('#resultInfo').innerHTML = pub
+    ? `<span class="badge">🌎 Pública</span> Já está na biblioteca pra todo mundo baixar. <a href="#/f/${d.sticker.id}">Ver a página dela</a>`
+    : '<span class="badge muted-badge">🔒 Privada</span> Feita no seu navegador e não enviada pra lugar nenhum. Baixe agora: ela some quando você fechar a página.';
+  $('#btnVerBiblioteca').hidden = !pub;
   const box = $('#results');
   box.innerHTML = '';
   for (const o of outputs) {
     const el = document.createElement('div');
     el.className = 'result';
-    const src = `${o.url}?v=${Date.now()}`;
     const media = o.format === 'webp'
-      ? `<img src="${src}" alt="Figurinha WebP">`
-      : `<video src="${src}" autoplay loop muted playsinline></video>${o.audio ? '<span class="sound-dot" title="Tem áudio">🔊</span>' : ''}`;
+      ? `<img src="${o.url}" alt="Figurinha WebP">`
+      : `<video src="${o.url}" autoplay loop muted playsinline></video>${o.audio ? '<span class="sound-dot" title="Tem áudio">🔊</span>' : ''}`;
     let badge = '';
-    if (o.format === 'webp') badge = o.fits ? '<span class="badge">cabe no WhatsApp</span>' : '<span class="badge warn">acima de 500 KB</span>';
+    if (o.format === 'webp') badge = o.fits ? '<span class="badge">cabe no WhatsApp</span>' : `<span class="badge warn">acima de ${Math.round(o.limit / 1024)} KB</span>`;
     else badge = o.audio ? '<span class="badge">com áudio</span>' : '<span class="badge warn">sem áudio</span>';
     el.innerHTML = `
       <div class="thumb checker">${media}</div>
-      <div class="meta"><b>${o.format === 'mp4' ? 'MP4 com áudio' : 'WebP animada'}</b>${badge}</div>
-      <div class="muted small">${o.file} · ${kb(o.size)} · ${o.note}</div>
+      <div class="meta"><b>${o.format === 'mp4' ? (o.audio ? 'MP4 com áudio' : 'MP4') : (o.still ? 'WebP estática' : 'WebP animada')}</b>${badge}</div>
+      <div class="muted small">${kb(o.size)} · ${o.note}</div>
       <div class="acts">
-        <button class="btn" data-act="copiar">Copiar arquivo</button>
-        <button class="btn ghost" data-act="revelar">Mostrar na pasta</button>
-        <a class="btn ghost" href="${o.url}?baixar=1" download="${o.file}">Baixar</a>
+        <a class="btn primary" href="${o.url}" download="${fileName(d.name, o.format)}">Baixar</a>
       </div>`;
     if (o.format === 'mp4') {
       const v = el.querySelector('video');
@@ -546,16 +731,6 @@ function showResults(outputs) {
       });
       el.querySelector('.thumb').title = 'Clique pra ouvir';
     }
-    el.querySelectorAll('[data-act]').forEach((b) => {
-      b.addEventListener('click', async () => {
-        try {
-          await api(`/api/acao/${b.dataset.act}`, { file: o.file });
-          if (b.dataset.act === 'copiar') toast('Arquivo copiado. Cole (Ctrl+V) na conversa do WhatsApp.');
-        } catch (e) {
-          toast(e.message, true);
-        }
-      });
-    });
     box.appendChild(el);
   }
   $('#howMp4').hidden = !outputs.some((o) => o.format === 'mp4');
@@ -580,16 +755,46 @@ function syncAll() {
 $('#fileVideo').addEventListener('change', (e) => { openVideo(e.target.files[0]); e.target.value = ''; });
 $('#fileAudio').addEventListener('change', (e) => { openAudio(e.target.files[0]); e.target.value = ''; });
 $('#btnNovo').addEventListener('click', () => { pause(); $('#fileVideo').click(); });
-$('#btnPasta').addEventListener('click', () => api('/api/acao/abrir-pasta').catch((e) => toast(e.message, true)));
-$('#btnPasta2').addEventListener('click', () => api('/api/acao/abrir-pasta').catch((e) => toast(e.message, true)));
-$('#btnPlay').addEventListener('click', () => (video.paused ? play() : pause()));
+$('#btnOutra').addEventListener('click', () => { closeModal(); pause(); $('#fileVideo').click(); });
+$('#btnVerBiblioteca').addEventListener('click', closeModal);
+$('#btnPlay').addEventListener('click', () => (isPlaying() ? pause() : play()));
+
+function setVis(v) {
+  if (v === 'publica' && !window.Nuvem.configured) {
+    toast('A biblioteca pública ainda não foi configurada (config.js). Por enquanto só dá pra criar privada.', true);
+    v = 'privada';
+  }
+  S.vis = v;
+  document.querySelectorAll('#segVis button').forEach((b) => b.classList.toggle('on', b.dataset.v === v));
+  $('#visNote').innerHTML = v === 'publica'
+    ? 'Aparece na <b>biblioteca</b> com o nome e o autor, e qualquer pessoa pode baixar.'
+    : 'Só você vê. Feita no seu navegador e <b>não enviada pra lugar nenhum</b>.';
+  $('#btnExport').textContent = v === 'publica' ? 'Gerar e publicar' : 'Gerar figurinha';
+}
+$('#segVis').addEventListener('click', (e) => { const v = e.target.dataset && e.target.dataset.v; if (v) setVis(v); });
+setVis('privada');
+try { $('#author').value = localStorage.getItem('of-autor') || ''; } catch (_) { /* sem storage */ }
+
+function syncFormatLabels() {
+  const img = S.kind === 'image';
+  const withSound = img ? S.audioMode === 'replace' : S.audioMode !== 'mute';
+  $('#fmtMp4Title').textContent = withSound ? 'MP4 com áudio' : 'MP4';
+  $('#fmtMp4Note').textContent = img
+    ? (withSound ? `a foto vira vídeo de ${fmt(S.dur)} com o som, pra figurinha com áudio` : 'só faz sentido com som: use Trocar no áudio')
+    : (withSound ? 'vira figurinha com som no WhatsApp' : 'vídeo sem som');
+  $('#fmtWebpTitle').textContent = img ? 'WebP estática' : 'WebP animada';
+  $('#fmtWebpNote').textContent = img ? 'figurinha normal, até 100 KB' : 'figurinha sem som, direto no WhatsApp Web';
+  if (img && !withSound) $('#fmtMp4').checked = false;
+  if (img && withSound && !S._mp4Touched) $('#fmtMp4').checked = true;
+}
+$('#fmtMp4').addEventListener('change', () => (S._mp4Touched = true));
 $('#btnExport').addEventListener('click', exportSticker);
 $('#btnFechar').addEventListener('click', closeModal);
 $('#modal').addEventListener('click', (e) => { if (e.target.id === 'modal') closeModal(); });
 
 $('#durChips').addEventListener('click', (e) => {
   const d = Number(e.target.dataset && e.target.dataset.d);
-  if (d) setRange(S.start, d);
+  if (d) { setRange(S.start, d); syncFormatLabels(); }
 });
 $('#inStart').addEventListener('change', (e) => setRange(Number(e.target.value) || 0, S.dur));
 $('#inDur').addEventListener('change', (e) => setRange(S.start, Number(e.target.value) || S.dur));
@@ -630,9 +835,9 @@ $('#vol').addEventListener('input', (e) => {
 
 document.addEventListener('keydown', (e) => {
   if (e.target.matches('input, textarea')) return;
-  if (e.code === 'Space' && S.video && !$('#editor').hidden) {
+  if (e.code === 'Space' && S.video && !$('#editor').hidden && !$('#pgCriar').hidden) {
     e.preventDefault();
-    video.paused ? play() : pause();
+    isPlaying() ? pause() : play();
   }
   if (e.key === 'Escape') closeModal();
 });
@@ -648,12 +853,13 @@ window.addEventListener('drop', (e) => {
   document.body.classList.remove('dragging');
   const f = e.dataTransfer.files && e.dataTransfer.files[0];
   if (!f) return;
-  if (f.type.startsWith('audio/') && S.video) openAudio(f);
+  if (f.type.startsWith('audio/') && S.video && currentRoute().page === 'criar') openAudio(f);
   else openVideo(f);
 });
 
 let resizeTimer;
 window.addEventListener('resize', () => {
+  if ($('#pgCriar').hidden) return;
   layout();
   clearTimeout(resizeTimer);
   resizeTimer = setTimeout(buildThumbs, 200);

@@ -1,11 +1,7 @@
 {
   "name": "openfigurinhas",
   "version": "1.0.0",
-  "description": "Crie figurinhas com áudio pro WhatsApp a partir de vídeos: corte o trecho, enquadre e exporte.",
-  "main": "server.js",
-  "bin": {
-    "openfigurinhas": "server.js"
-  },
+  "description": "Crie figurinhas pro WhatsApp de graça a partir de fotos, vídeos e GIFs, com ou sem som. Roda no navegador (ffmpeg.wasm) com biblioteca pública no Supabase.",
   "scripts": {
     "start": "node server.js",
     "dev": "node server.js --no-open"
@@ -15,15 +11,14 @@
     "figurinhas",
     "stickers",
     "audio",
-    "ffmpeg",
-    "webp"
+    "ffmpeg.wasm",
+    "webp",
+    "supabase"
   ],
   "author": "Nicollas Arcanjo",
   "license": "MIT",
   "engines": {
     "node": ">=18"
   },
-  "dependencies": {
-    "ffmpeg-static": "^5.2.0"
-  }
+  "private": true
 }
