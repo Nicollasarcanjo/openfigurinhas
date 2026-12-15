@@ -706,41 +706,174 @@ function fileName(name, ext) {
 // ------------------------------------------------------------------ WhatsApp
 
 /*
- * Manda a figurinha pro WhatsApp.
- * Celular: abre a folha de compartilhar do sistema com o arquivo (escolha o WhatsApp).
- *   WebP 512×512 chega como figurinha; MP4 chega como vídeo (aí é só usar "Criar" figurinha).
- * Computador: baixa o arquivo e abre o WhatsApp Web pra arrastar pra conversa.
+ * Mandar a figurinha pro WhatsApp. Site nenhum consegue pôr figurinha direto no WhatsApp
+ * (isso só app instalado faz), então cada aparelho tem o caminho que funciona:
+ *   PC (WhatsApp Web/Desktop): arrastar o .webp pra conversa → vai como figurinha (animada também).
+ *   iPhone: copiar a imagem e colar na conversa → o WhatsApp manda como figurinha.
+ *   Android: compartilhar o .webp com o WhatsApp.
+ *   Com som (todos): o MP4 vira figurinha com som no editor do WhatsApp no celular
+ *   (Figurinhas → Criar → escolher o vídeo → 🔊 som original).
  */
-async function sendToWhatsApp(src, name, format) {
-  const type = format === 'mp4' ? 'video/mp4' : 'image/webp';
-  const fname = fileName(name, format);
-  let blob = src instanceof Blob ? src : null;
-  try {
-    if (!blob) blob = await (await fetch(src)).blob();
-    const file = new File([blob], fname, { type });
-    if (navigator.canShare && navigator.canShare({ files: [file] })) {
-      await navigator.share({ files: [file] });
-      return 'shared';
-    }
-  } catch (e) {
-    if (e && e.name === 'AbortError') return 'cancelled'; // fechou a folha de compartilhar
-    console.warn(e);
+const ZAP = { item: null, device: 'pc' };
+
+function detectDevice() {
+  const ua = navigator.userAgent || '';
+  if (/android/i.test(ua)) return 'android';
+  if (/iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return 'ios';
+  return 'pc';
+}
+
+async function zapBlob(src) {
+  return src instanceof Blob ? src : (await fetch(src)).blob();
+}
+
+async function zapShare(src, fname, type) {
+  const file = new File([await zapBlob(src)], fname, { type });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file] }); return true; } catch (e) { if (e.name === 'AbortError') return true; console.warn(e); }
   }
-  // computador (ou navegador sem compartilhar arquivo): baixa + abre o WhatsApp Web
+  return false;
+}
+
+async function zapDownload(src, fname) {
+  const blob = await zapBlob(src);
   const a = document.createElement('a');
-  a.href = blob ? URL.createObjectURL(blob) : src;
+  a.href = URL.createObjectURL(blob);
   a.download = fname;
   document.body.appendChild(a);
   a.click();
   a.remove();
-  if (blob) setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-  window.open('https://web.whatsapp.com/', '_blank', 'noopener');
-  toast(format === 'webp'
-    ? 'Baixei a figurinha. Arraste o arquivo .webp pra conversa no WhatsApp Web 😉'
-    : 'Baixei o vídeo. Mande pra você no WhatsApp e use Figurinhas → Criar.');
-  return 'downloaded';
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 }
-window.sendToWhatsApp = sendToWhatsApp;
+
+// WebP → PNG 512×512 transparente (o iPhone cola PNG; a WebP animada vira o 1º quadro)
+function zapPng(src) {
+  return zapBlob(src).then((blob) => new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 512;
+      c.getContext('2d').drawImage(img, 0, 0, 512, 512);
+      URL.revokeObjectURL(img.src);
+      c.toBlob((b) => (b ? resolve(b) : reject(new Error('png'))), 'image/png');
+    };
+    img.onerror = () => reject(new Error('imagem'));
+    img.src = URL.createObjectURL(blob);
+  }));
+}
+
+/*
+ * item: { name, webp, mp4, hasAudio, animated }  (webp/mp4: Blob ou URL)
+ * onUse(): chamado quando a pessoa baixa/manda (pra contar download na biblioteca)
+ */
+function openZap(item, onUse) {
+  ZAP.item = item;
+  ZAP.onUse = onUse || null;
+  renderZap(detectDevice());
+  $('#modalZap').hidden = false;
+}
+
+function closeZap() { $('#modalZap').hidden = true; }
+
+function renderZap(device) {
+  ZAP.device = device;
+  const it = ZAP.item;
+  const names = { android: 'Android', ios: 'iPhone', pc: 'Computador (WhatsApp Web)' };
+  $('#zapDevice').textContent = `Passo a passo pro ${names[device]}`;
+  const tabs = `<div class="seg tabs">${Object.entries({ android: 'Android', ios: 'iPhone', pc: 'Computador' })
+    .map(([k, v]) => `<button type="button" data-zapdev="${k}" class="${k === device ? 'on' : ''}">${v}</button>`).join('')}</div>`;
+
+  const blocks = [];
+  if (it.webp) {
+    if (device === 'pc') {
+      blocks.push(`<div class="how"><h4>Figurinha${it.animated ? ' animada' : ''}</h4><ol>
+        <li>Clique no botão: o arquivo <b>.webp</b> é baixado e o WhatsApp Web abre.</li>
+        <li>Abra a conversa e <b>arraste o arquivo</b> pra dentro dela.</li>
+        <li>Ele vai como figurinha. Favorite ⭐ pra usar de novo.</li></ol>
+        <button class="btn primary" data-zap="pc-webp">Baixar e abrir o WhatsApp Web</button></div>`);
+    } else if (device === 'ios') {
+      blocks.push(`<div class="how"><h4>Figurinha${it.animated ? ' (sem animação)' : ''}</h4><ol>
+        <li>Toque em <b>Copiar figurinha</b>.</li>
+        <li>No WhatsApp, abra a conversa, toque e segure no campo de mensagem e escolha <b>Colar</b>.</li>
+        <li>Ela vai como figurinha. Toque nela e em ⭐ pra favoritar.</li></ol>
+        ${it.animated ? '<p class="muted small">Copiar leva só o 1º quadro. Pra figurinha animada ou com som, use o vídeo abaixo.</p>' : ''}
+        <button class="btn primary" data-zap="ios-copy">Copiar figurinha</button></div>`);
+    } else {
+      blocks.push(`<div class="how"><h4>Figurinha${it.animated ? ' animada' : ''}</h4><ol>
+        <li>Toque em <b>Mandar figurinha</b> e escolha o <b>WhatsApp</b>.</li>
+        <li>Escolha a conversa e envie. Depois, toque nela e em ⭐ pra favoritar.</li></ol>
+        <p class="muted small">Se chegar como foto em vez de figurinha, use o caminho do vídeo abaixo.</p>
+        <button class="btn primary" data-zap="android-webp">Mandar figurinha</button></div>`);
+    }
+  }
+  if (it.mp4) {
+    const som = it.hasAudio ? ' com som' : '';
+    if (device === 'pc') {
+      blocks.push(`<div class="how"><h4>Figurinha${som} (pelo celular)</h4>
+        <p>${it.hasAudio ? 'Figurinha com som' : 'Figurinha de vídeo'} só dá pra criar no WhatsApp do celular:</p><ol>
+        <li>Baixe o <b>MP4</b> e mande pra você mesmo no WhatsApp.</li>
+        <li>No celular, salve o vídeo na galeria.</li>
+        <li>Em qualquer conversa: 😊 → <b>Figurinhas</b> → <b>Criar</b> → escolha o vídeo.</li>
+        ${it.hasAudio ? '<li>Toque no ícone de <b>som 🔊</b> e escolha o <b>som original</b>.</li>' : ''}
+        <li>Envie e favorite ⭐.</li></ol>
+        <button class="btn" data-zap="mp4-download">Baixar MP4${som}</button></div>`);
+    } else {
+      blocks.push(`<div class="how"><h4>Figurinha${som}${it.hasAudio ? ' 🔊' : ''}</h4><ol>
+        <li>Toque em <b>Salvar vídeo</b> e escolha <b>Salvar vídeo</b> / <b>Salvar na galeria</b>.</li>
+        <li>No WhatsApp, em qualquer conversa: 😊 → <b>Figurinhas</b> → <b>Criar</b> → escolha o vídeo.</li>
+        ${it.hasAudio ? '<li>No editor, toque no ícone de <b>som 🔊</b> e escolha o <b>som original</b>.</li>' : ''}
+        <li>Envie e favorite ⭐.</li></ol>
+        ${it.hasAudio ? '<p class="muted small">Figurinha com som está chegando aos poucos no WhatsApp. Se não aparecer o ícone de som, atualize o app.</p>' : ''}
+        <button class="btn ${it.webp ? '' : 'primary'}" data-zap="mobile-mp4">Salvar vídeo</button></div>`);
+    }
+  }
+  $('#zapBody').innerHTML = tabs + blocks.join('');
+}
+
+async function zapAction(kind) {
+  const it = ZAP.item;
+  const webpName = fileName(it.name, 'webp');
+  const mp4Name = fileName(it.name, 'mp4');
+  try {
+    if (kind === 'pc-webp') {
+      await zapDownload(it.webp, webpName);
+      window.open('https://web.whatsapp.com/', '_blank', 'noopener');
+      toast('Figurinha baixada. Arraste o .webp pra conversa no WhatsApp Web 😉');
+    } else if (kind === 'ios-copy') {
+      // o Safari exige que a cópia comece no próprio toque: passa a promessa direto
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': zapPng(it.webp) })]);
+      toast('Figurinha copiada! Agora cole na conversa do WhatsApp.');
+    } else if (kind === 'android-webp') {
+      if (!(await zapShare(it.webp, webpName, 'image/webp'))) {
+        await zapDownload(it.webp, webpName);
+        toast('Baixei a figurinha. Mande o arquivo .webp pelo WhatsApp.');
+      }
+    } else if (kind === 'mobile-mp4') {
+      if (!(await zapShare(it.mp4, mp4Name, 'video/mp4'))) {
+        await zapDownload(it.mp4, mp4Name);
+        toast('Vídeo baixado. Agora use Figurinhas → Criar no WhatsApp.');
+      }
+    } else if (kind === 'mp4-download') {
+      await zapDownload(it.mp4, mp4Name);
+      toast('MP4 baixado. Mande pra você no WhatsApp e crie a figurinha no celular.');
+    }
+    if (ZAP.onUse) ZAP.onUse();
+  } catch (e) {
+    console.error(e);
+    toast(kind === 'ios-copy' ? 'Não consegui copiar. Use o botão Salvar vídeo ou baixe a figurinha.' : `Não deu certo: ${e.message}`, true);
+  }
+}
+
+$('#zapBody').addEventListener('click', (e) => {
+  const dev = e.target.closest('[data-zapdev]');
+  if (dev) return renderZap(dev.dataset.zapdev);
+  const act = e.target.closest('[data-zap]');
+  if (act) zapAction(act.dataset.zap);
+});
+$('#btnFecharZap').addEventListener('click', closeZap);
+$('#modalZap').addEventListener('click', (e) => { if (e.target.id === 'modalZap') closeZap(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#modalZap').hidden) { e.stopImmediatePropagation(); closeZap(); } }, true);
+window.openZap = openZap;
 
 function showResults(d) {
   const outputs = d.outputs;
@@ -770,7 +903,17 @@ function showResults(d) {
         <button class="btn primary whats" type="button">WhatsApp</button>
         <a class="btn primary" href="${o.url}" download="${fileName(d.name, o.format)}">Baixar</a>
       </div>`;
-    el.querySelector('.whats').addEventListener('click', () => sendToWhatsApp(o.blob, d.name, o.format));
+    el.querySelector('.whats').addEventListener('click', () => {
+      const w = outputs.find((x) => x.format === 'webp');
+      const m = outputs.find((x) => x.format === 'mp4');
+      openZap({
+        name: d.name,
+        webp: w ? w.blob : null,
+        mp4: m ? m.blob : null,
+        hasAudio: !!(m && m.audio),
+        animated: !!(w ? !w.still : m),
+      });
+    });
     if (o.format === 'mp4') {
       const v = el.querySelector('video');
       el.querySelector('.thumb').addEventListener('click', () => {

@@ -75,6 +75,12 @@ a.btn { color: var(--text); }
 .btn.primary { background: var(--green); border-color: var(--green); color: #06210f; }
 .btn.primary:hover { background: #3ee07b; }
 .btn.whats { white-space: nowrap; }
+#modalZap { z-index: 60; }
+.zap { display: grid; gap: 12px; margin-top: 14px; }
+.zap .how .btn { width: 100%; margin-top: 10px; }
+.zap .how p { margin: 0 0 6px; color: #cfd6da; }
+.zap .tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+.zap .tabs button { flex: 1; }
 .btn.whats { background: var(--green-dark); border-color: var(--green-dark); color: #fff; }
 .btn.whats:hover { background: #17a95a; }
 .btn.ghost { background: transparent; }

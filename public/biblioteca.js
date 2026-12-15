@@ -275,10 +275,11 @@ document.addEventListener('click', (e) => {
   const wa = e.target.closest('[data-whats]');
   if (wa) {
     const s = L.byId.get(wa.dataset.whats) || L.current;
-    // WebP é a figurinha de verdade; sem WebP, manda o MP4
-    const fmt = s.webp ? 'webp' : 'mp4';
-    sendToWhatsApp(fmt === 'webp' ? s.webp : s.mp4, s.name, fmt);
-    Nuvem.countDownload(s.id).then((n) => showDownloads(s.id, n)).catch(() => {});
+    let counted = false;
+    openZap(
+      { name: s.name, webp: s.webp || null, mp4: s.mp4 || null, hasAudio: !!s.hasAudio, animated: s.kind !== 'foto' },
+      () => { if (counted) return; counted = true; Nuvem.countDownload(s.id).then((n) => showDownloads(s.id, n)).catch(() => {}); },
+    );
     return;
   }
   const dl = e.target.closest('[data-baixar]');
